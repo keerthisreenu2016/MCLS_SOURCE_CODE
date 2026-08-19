@@ -1,0 +1,1095 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>MCLS.Api</name>
+    </assembly>
+    <members>
+        <member name="T:MCLS.Api.Authorization.PermissionRequirement">
+            <summary>
+            Requires one <c>MODULE.right</c> permission, e.g. <c>USER_MGMT.edit</c>.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Authorization.PermissionRequirement.#ctor(System.String)">
+            <summary>
+            Requires one <c>MODULE.right</c> permission, e.g. <c>USER_MGMT.edit</c>.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Authorization.PermissionAuthorizationHandler">
+             <summary>
+             Checks the requirement against the permission claims the token carries.
+            
+             The claims are minted at sign-in from <c>auth.vw_EffectivePermission</c>,
+             so this is a pure in-memory check — no database round trip per request. The
+             cost is that a permission change does not take effect until the user's next
+             access token, which is why the access-token lifetime is short and changing
+             a user's permissions revokes their refresh tokens.
+             </summary>
+        </member>
+        <member name="T:MCLS.Api.Authorization.PermissionPolicyProvider">
+            <summary>
+            Builds a <see cref="T:MCLS.Api.Authorization.PermissionRequirement"/> for any policy named
+            <c>perm:MODULE.right</c>, so controllers can require a permission without
+            every combination being registered up front.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Authorization.PermissionPolicyProvider.#ctor(Microsoft.Extensions.Options.IOptions{Microsoft.AspNetCore.Authorization.AuthorizationOptions})">
+            <summary>
+            Builds a <see cref="T:MCLS.Api.Authorization.PermissionRequirement"/> for any policy named
+            <c>perm:MODULE.right</c>, so controllers can require a permission without
+            every combination being registered up front.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Authorization.HasPermissionAttribute">
+             <summary>
+             Declares the permission an endpoint needs:
+             <c>[HasPermission(Permissions.UserManagement, Permissions.Edit)]</c>.
+            
+             Taking module and right as separate constants means a typo is a compile
+             error rather than a policy that silently never matches.
+             </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.ApplicationsController">
+            <summary>
+            The scheme pipeline. One controller serves both the Handholding and the
+            Assessments list screens: they are the same rows filtered by stage.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.ICurrentUser,MCLS.Application.Common.Interfaces.ISequenceService,MCLS.Application.Common.Interfaces.IEmailQueue)">
+            <summary>
+            The scheme pipeline. One controller serves both the Handholding and the
+            Assessments list screens: they are the same rows filtered by stage.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.GetApplications(MCLS.Api.Controllers.ApplicationListQuery,System.Threading.CancellationToken)">
+            <summary>
+            Paged applications. <c>stage</c> selects Handholding or Assessment;
+            <c>statusCode</c> narrows to one column of that stage.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.GetApplication(System.Int32,System.Threading.CancellationToken)">
+            <summary>One application, with its status history.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.Register(MCLS.Api.Controllers.RegisterApplicationRequest,System.Threading.CancellationToken)">
+            <summary>Registers a new application and raises its invoice.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.ChangeStatus(System.Int32,MCLS.Api.Controllers.ChangeApplicationStatusRequest,System.Threading.CancellationToken)">
+             <summary>
+             Moves an application along the pipeline.
+            
+             Validation lives in <c>msme.usp_Application_ChangeStatus</c>, which
+             refuses any move not listed in <c>ApplicationStatusTransition</c>. The
+             workflow is therefore defined once, in data, rather than duplicated in
+             C# where the two could drift apart.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.GetDashboard(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Nullable{System.Int16},System.Nullable{System.Int32},System.Nullable{System.Byte},System.Nullable{System.Int32},System.Threading.CancellationToken)">
+             <summary>The dashboard counters.</summary>
+             <summary>
+             The dashboard tiles, narrowed by the screen's filter bar.
+            
+             Computed here rather than read from <c>msme.vw_DashboardTiles</c>: the
+             view aggregates the whole scheme and takes no arguments, so with it the
+             six filters on the design could only ever be decorative. The unfiltered
+             call still returns the same totals the view does.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.ShortAgencyName(System.String)">
+            <summary>
+            "Quality Council of India (QCI)" -> "QCI". The cards have room for the
+            acronym only, and the organisation name carries it in brackets.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.GetDashboardFilters(System.Threading.CancellationToken)">
+            <summary>
+            The filter bar's dropdown contents, so the screen does not have to guess
+            which agencies exist.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.GetDemographics(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Nullable{System.Int16},System.Nullable{System.Int32},System.Nullable{System.Byte},System.Nullable{System.Int32},System.Threading.CancellationToken)">
+             <summary>
+             The four demographic panels: Gender, Enterprise Type, Social Category and
+             the NIC 2008 sector split.
+            
+             All four come from columns Udyam supplies, which is why they are counted
+             on the enterprise rather than the application — an enterprise's promoter
+             gender does not change per application.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.Ordered(System.Collections.Generic.Dictionary{System.String,System.Int32},System.Int32,System.String[])">
+            <summary>
+            Emits the buckets in the design's order, with anything unexpected folded
+            into a trailing "Other" rather than dropped — a value the registry adds
+            later should still be counted somewhere.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.FilteredApplications(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Nullable{System.Int16},System.Nullable{System.Int32},System.Nullable{System.Byte},System.Nullable{System.Int32})">
+            <summary>Shared by the tiles and the geography panel so both agree.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.ApplyVisibilityScope(System.Linq.IQueryable{MCLS.Api.Controllers.ApplicationListDto})">
+            <summary>
+            Narrows the query to what this caller may see. An implementing agency
+            sees its own applications, a consultant sees the ones assigned to them,
+            an assessment agency sees the ones it assesses. Ministry, state and
+            operations roles see everything.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ApplicationsController.GetGeography(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Nullable{System.Int16},System.Nullable{System.Int32},System.Nullable{System.Byte},System.Nullable{System.Int32},System.Int32,System.Int32,System.Threading.CancellationToken)">
+             <summary>
+             The geography panel on the dashboard: certified MSMEs by state and by
+             district.
+            
+             Ordered by certified count and capped, because the design shows a
+             leaderboard rather than all 36 states and 700-odd districts.
+             </summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.ApplicationListQuery.Stage">
+            <summary>Handholding, Assessment or Closed.</summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.ApplicationListQuery.StatusCode">
+            <summary>A single status, e.g. <c>PAYMENT_RECEIVED</c>.</summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.ChangeApplicationStatusRequest.Remark">
+            <summary>Required for some transitions; the procedure enforces which.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.Login(MCLS.Api.Controllers.LoginRequest,System.Threading.CancellationToken)">
+            <summary>
+            Signs in and returns an access token plus a refresh token.
+            </summary>
+            <remarks>
+            Every failure returns the same message. Telling a caller that the
+            e-mail exists but the password is wrong turns the sign-in form into an
+            account enumeration oracle, which for a portal listing named government
+            officials is a real disclosure.
+            </remarks>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.Refresh(MCLS.Api.Controllers.RefreshRequest,System.Threading.CancellationToken)">
+            <summary>Exchanges a refresh token for a new pair. The old token is revoked.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.Logout(MCLS.Api.Controllers.RefreshRequest,System.Threading.CancellationToken)">
+            <summary>Revokes the presented refresh token.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.Me(System.Threading.CancellationToken)">
+            <summary>The signed-in user, their permissions and the menu they may see.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.ChangePassword(MCLS.Api.Controllers.ChangePasswordRequest,System.Threading.CancellationToken)">
+            <summary>
+            Changes the caller's own password. Every other session is signed out:
+            if the change was prompted by a suspected compromise, leaving the other
+            sessions alive would defeat the point.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.ForgotPassword(MCLS.Api.Controllers.ForgotPasswordRequest,Microsoft.Extensions.Configuration.IConfiguration,System.Threading.CancellationToken)">
+            <summary>
+            Starts a password reset. Always returns 200, whether or not the address
+            is known — the response must not reveal which accounts exist.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.AuthController.ResetPassword(MCLS.Api.Controllers.ResetPasswordRequest,System.Threading.CancellationToken)">
+            <summary>Completes a password reset using the e-mailed token.</summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.LoginRequest.UserId">
+            <summary>
+            The portal User ID (e.g. <c>MCLS-MIN-000001</c>). An e-mail address is
+            also accepted, which is how the bootstrap administrator signs in before
+            any User ID has been circulated.
+            </summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.CurrentUserResponse.MustChangePassword">
+            <summary>The client routes straight to the change-password screen when true.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.MenuItem">
+            <summary>
+            One sidebar entry. <paramref name="Children"/> is empty for a leaf; the
+            design nests exactly one level, so no deeper recursion is modelled.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.MenuItem.#ctor(System.String,System.String,System.String,System.String,System.String,System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.MenuItem})">
+            <summary>
+            One sidebar entry. <paramref name="Children"/> is empty for a leaf; the
+            design nests exactly one level, so no deeper recursion is modelled.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.DocumentsController">
+             <summary>
+             The Upload Documents module: scheme guidelines, circulars and forms
+             published to one or more account types.
+            
+             A document is a container and its file is a version, so replacing a
+             guideline keeps the old PDF retrievable — which matters when an assessment
+             was carried out against the earlier revision. Downloads are streamed by this
+             controller rather than served from the web root, so the audience check
+             actually applies.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.IFileStorage,MCLS.Application.Common.Interfaces.ICurrentUser,MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+             <summary>
+             The Upload Documents module: scheme guidelines, circulars and forms
+             published to one or more account types.
+            
+             A document is a container and its file is a version, so replacing a
+             guideline keeps the old PDF retrievable — which matters when an assessment
+             was carried out against the earlier revision. Downloads are streamed by this
+             controller rather than served from the web root, so the audience check
+             actually applies.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.GetDocuments(System.String,System.Nullable{System.Int32},System.Nullable{System.Byte},System.Nullable{System.Boolean},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The document list, with search and category filter.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.GetAudiences(System.Threading.CancellationToken)">
+             <summary>
+             The audiences a document can be published to — the ten columns of the
+             role matrix.
+            
+             This is deliberately not <c>/api/users/account-types</c>: that one is
+             filtered to the nine User Management administers, and MSME Enterprise
+             has to appear here.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.GetSummary(System.Threading.CancellationToken)">
+            <summary>The counters above the list.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.GetDocument(System.Int32,System.Threading.CancellationToken)">
+            <summary>One document with its version history, for the View Document screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.CreateDocument(MCLS.Api.Controllers.DocumentUploadRequest,System.Threading.CancellationToken)">
+            <summary>
+            Uploads a document and its first version. Multipart rather than JSON
+            because the file travels with the metadata in one request.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.UpdateDocument(System.Int32,MCLS.Api.Controllers.DocumentSaveRequest,System.Threading.CancellationToken)">
+            <summary>The Edit Document screen. Metadata only; a new file is a new version.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.DeleteDocument(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            The Delete Document dialog. Soft delete: the row is hidden by the global
+            query filter, and the stored files stay put so anything already
+            referencing a version keeps resolving.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.DocumentsController.Download(System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>Streams a version's file.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.EmailerController">
+             <summary>
+             The Emailer module: broadcast campaigns and the transactional templates the
+             portal sends automatically.
+            
+             Campaigns are queued, never sent inline. A broadcast to every certified MSME
+             is tens of thousands of messages; doing that inside the request would hold
+             the connection open for minutes and lose the whole run if it timed out.
+             <c>EmailDispatchService</c> drains <c>comm.EmailMessage</c> in the
+             background, which also gives the screen its sent / failed counts.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.ICurrentUser,MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+             <summary>
+             The Emailer module: broadcast campaigns and the transactional templates the
+             portal sends automatically.
+            
+             Campaigns are queued, never sent inline. A broadcast to every certified MSME
+             is tens of thousands of messages; doing that inside the request would hold
+             the connection open for minutes and lose the whole run if it timed out.
+             <c>EmailDispatchService</c> drains <c>comm.EmailMessage</c> in the
+             background, which also gives the screen its sent / failed counts.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.GetCampaigns(System.String,System.String,System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The campaign list on the Emailer screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.GetSummary(System.Threading.CancellationToken)">
+            <summary>The counters above the campaign list.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.GetCampaign(System.Int32,System.Threading.CancellationToken)">
+            <summary>One campaign.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.CreateCampaign(MCLS.Api.Controllers.EmailCampaignSaveRequest,System.Threading.CancellationToken)">
+            <summary>Composes a campaign. It is saved as a draft; sending is a separate step.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.SendCampaign(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Queues a draft campaign. Every recipient becomes a row in
+            <c>comm.EmailMessage</c> for the dispatch service to pick up.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.GetTemplates(System.String,System.Nullable{System.Boolean},System.Threading.CancellationToken)">
+            <summary>The Transactional Templates screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.GetTemplate(System.Int32,System.Threading.CancellationToken)">
+            <summary>One template, for the Edit Template screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.EmailerController.UpdateTemplate(System.Int32,MCLS.Api.Controllers.EmailTemplateSaveRequest,System.Threading.CancellationToken)">
+            <summary>
+            Saves an edited template. The code is fixed: the portal looks templates
+            up by it when sending, so renaming one would silently stop that mail.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.FeeStructureController">
+             <summary>
+             Certification fees, the GoI subsidy categories that split them, and the TDS
+             rates applied to the MSME share.
+            
+             The split is the part worth stating once, because the screen shows the
+             result rather than the rule: the fee is divided by subsidy category first,
+             and GST and TDS then apply to the MSME share only — the Government share
+             carries neither. The stored fee is GST-inclusive, so the taxable value is
+             the MSME share divided by (1 + GST%), not multiplied by it.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             Certification fees, the GoI subsidy categories that split them, and the TDS
+             rates applied to the MSME share.
+            
+             The split is the part worth stating once, because the screen shows the
+             result rather than the rule: the fee is divided by subsidy category first,
+             and GST and TDS then apply to the MSME share only — the Government share
+             carries neither. The stored fee is GST-inclusive, so the taxable value is
+             the MSME share divided by (1 + GST%), not multiplied by it.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.GetFeeStructure(System.String,System.Threading.CancellationToken)">
+            <summary>
+            The "Certification Fee by Level" table. <paramref name="subsidyCategoryCode"/>
+            selects the share percentage; the design's default is the General rate.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.GetLevel(System.String,System.Threading.CancellationToken)">
+             <summary>
+             One certification level in full: its fee and rates, the payment
+             structure across every subsidy category, and the TDS deductions.
+            
+             The arithmetic is the scheme's and is done here rather than in the
+             browser, so the figure on screen and the figure on an invoice come from
+             the same place:
+            
+               GoI share    = fee x subsidy%          (carries neither GST nor TDS)
+               MSME share   = fee - GoI share         (GST-inclusive)
+               MSME taxable = MSME share / (1 + GST%) (the base for TDS)
+               GST          = MSME share - taxable
+            
+             TDS is then applied to the taxable value: 194C for implementing
+             agencies, 194J for consultants and assessors.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.GetSubsidyCategories(System.Threading.CancellationToken)">
+            <summary>The subsidy categories behind the share percentages.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.UpdateFeeRate(System.Int32,MCLS.Api.Controllers.FeeRateSaveRequest,System.Threading.CancellationToken)">
+            <summary>Edits one level's fee.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.UpdateLevel(System.String,MCLS.Api.Controllers.LevelRatesSaveRequest,System.Threading.CancellationToken)">
+            <summary>
+            Saves the "Certification Fee &amp; Rates" card: the level's fee and GST,
+            plus both TDS rates. The TDS rates are scheme-wide, so editing them here
+            changes them for every level — which is what the screen intends.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.GetTdsSections(System.Threading.CancellationToken)">
+            <summary>The TDS rate table shown below the fees.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.FeeStructureController.UpdateTdsSection(System.Int32,MCLS.Api.Controllers.TdsSectionSaveRequest,System.Threading.CancellationToken)">
+            <summary>The Edit TDS Rate screen.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.IncentivesController">
+             <summary>
+             The incentives an MSME unlocks on certification, grouped by who provides
+             them: Ministry of MSME, State Government, Financial Institutions, Others.
+            
+             The rule the screen states in its banner is worth keeping in view when
+             reading this code: incentives activate on Silver or Gold certification only.
+             LEAN Bronze does not activate them, and every incentive box stays visible to
+             the MSME but locked until the milestone is verified. Nothing here filters an
+             incentive out for an uncertified enterprise — visibility is deliberate, and
+             the lock is applied where the benefit is claimed.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             The incentives an MSME unlocks on certification, grouped by who provides
+             them: Ministry of MSME, State Government, Financial Institutions, Others.
+            
+             The rule the screen states in its banner is worth keeping in view when
+             reading this code: incentives activate on Silver or Gold certification only.
+             LEAN Bronze does not activate them, and every incentive box stays visible to
+             the MSME but locked until the milestone is verified. Nothing here filters an
+             incentive out for an uncertified enterprise — visibility is deliberate, and
+             the lock is applied where the benefit is claimed.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.GetProviders(System.Threading.CancellationToken)">
+            <summary>The provider cards across the top, with their active counts.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.GetIncentives(System.String,System.String,System.String,System.Nullable{System.Byte},System.Nullable{System.Int16},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            The All Incentives list, optionally narrowed to one provider — which is
+            how the four sub-menu routes (Ministry, State Govt., Financial
+            Institutions, Others) are served.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.GetIncentive(System.Int32,System.Threading.CancellationToken)">
+            <summary>One incentive, for the view and edit forms.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.CreateIncentive(MCLS.Api.Controllers.IncentiveSaveRequest,System.Threading.CancellationToken)">
+            <summary>The Create New Incentive screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.UpdateIncentive(System.Int32,MCLS.Api.Controllers.IncentiveSaveRequest,System.Threading.CancellationToken)">
+            <summary>Saves an edited incentive.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.IncentivesController.SetStatus(System.Int32,MCLS.Api.Controllers.StatusChangeRequest,System.Threading.CancellationToken)">
+            <summary>Activates or suspends an incentive.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.ParametersController">
+             <summary>
+             The LEAN parameters an assessor scores against, e.g. LP-01 "5S — Workplace
+             Organisation".
+            
+             A parameter is referenced by every questionnaire requirement, so like
+             sectors these are disabled rather than deleted.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ParametersController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             The LEAN parameters an assessor scores against, e.g. LP-01 "5S — Workplace
+             Organisation".
+            
+             A parameter is referenced by every questionnaire requirement, so like
+             sectors these are disabled rather than deleted.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ParametersController.GetParameters(System.String,System.Nullable{System.Boolean},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The LEAN Parameters list, with search and status filter.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ParametersController.GetParameter(System.Int16,System.Threading.CancellationToken)">
+            <summary>One parameter, for the Edit Parameter screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ParametersController.CreateParameter(MCLS.Api.Controllers.ParameterSaveRequest,System.Threading.CancellationToken)">
+            <summary>Adds a parameter from the "Add Parameter" card.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ParametersController.UpdateParameter(System.Int16,MCLS.Api.Controllers.ParameterSaveRequest,System.Threading.CancellationToken)">
+            <summary>Saves the Edit Parameter screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ParametersController.SetStatus(System.Int16,MCLS.Api.Controllers.StatusChangeRequest,System.Threading.CancellationToken)">
+            <summary>The Enable / Disable Parameter dialogs.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.QuestionnairesController">
+             <summary>
+             The Questionnaire Manager behind the Silver and Gold sub-menus: the
+             requirements an assessor works through and the checkpoints under each.
+            
+             Silver and Gold are separate modules in the permission matrix, so the level
+             on the route decides which permission is required. That is why the actions
+             take a level and resolve the permission themselves rather than carrying a
+             fixed <c>[HasPermission]</c> attribute — a single QUESTIONNAIRE right would
+             let someone cleared for Silver rewrite the Gold standard.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.ICurrentUser,MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+             <summary>
+             The Questionnaire Manager behind the Silver and Gold sub-menus: the
+             requirements an assessor works through and the checkpoints under each.
+            
+             Silver and Gold are separate modules in the permission matrix, so the level
+             on the route decides which permission is required. That is why the actions
+             take a level and resolve the permission themselves rather than carrying a
+             fixed <c>[HasPermission]</c> attribute — a single QUESTIONNAIRE right would
+             let someone cleared for Silver rewrite the Gold standard.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.GetManager(System.String,System.String,System.Int32,System.Int32,System.Threading.CancellationToken)">
+             <summary>
+             Everything the Questionnaire Manager draws (5-green.svg): the three
+             level cards, the weightages table and the question bank.
+            
+             The bank is a flattened view of Questionnaire → Requirement →
+             Checkpoint: a "question" on this screen is a checkpoint, and its
+             Course/Module is the requirement it hangs off. That is why there is no
+             separate question table — the assessment content already has this shape.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.GetSummary(System.Threading.CancellationToken)">
+            <summary>The three level cards across the top of the Questionnaire Manager.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.GetQuestionnaires(System.String,System.String,System.String,System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>Questionnaires for one certification level.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.GetQuestionnaire(System.Int32,System.Threading.CancellationToken)">
+            <summary>One questionnaire with its requirements and checkpoints.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.CreateCheckpoint(System.Int32,MCLS.Api.Controllers.CheckpointSaveRequest,System.Threading.CancellationToken)">
+            <summary>The Create New Question screen: adds a checkpoint under a requirement.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.UpdateCheckpoint(System.Int32,MCLS.Api.Controllers.CheckpointSaveRequest,System.Threading.CancellationToken)">
+            <summary>Edits a checkpoint.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.DeleteCheckpoint(System.Int32,System.Threading.CancellationToken)">
+            <summary>Retires a checkpoint. Kept on the row so past responses still resolve.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.QuestionnairesController.Publish(System.Int32,System.Threading.CancellationToken)">
+            <summary>The "Publish Changes" button: makes a draft the live standard.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.ReferenceDataController">
+             <summary>
+             The dropdown lists every form needs: geography, roles, organisations,
+             lookups, sectors and the fee reference tables.
+            
+             One controller rather than a lookup endpoint bolted onto each feature: these
+             are read-only reference data, they change rarely, and a form typically needs
+             three or four of them at once.
+            
+             Authorisation is <c>[Authorize]</c> only, not a module permission. Requiring
+             e.g. <c>SECTORS.view</c> to populate a sector dropdown would mean a
+             consultant filling in an enterprise form needed rights to the Sectors admin
+             screen. The data here is non-sensitive reference material; the sensitive
+             part is what you can *do* with it, which the feature endpoints still gate.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.ICurrentUser)">
+             <summary>
+             The dropdown lists every form needs: geography, roles, organisations,
+             lookups, sectors and the fee reference tables.
+            
+             One controller rather than a lookup endpoint bolted onto each feature: these
+             are read-only reference data, they change rarely, and a form typically needs
+             three or four of them at once.
+            
+             Authorisation is <c>[Authorize]</c> only, not a module permission. Requiring
+             e.g. <c>SECTORS.view</c> to populate a sector dropdown would mean a
+             consultant filling in an enterprise form needed rights to the Sectors admin
+             screen. The data here is non-sensitive reference material; the sensitive
+             part is what you can *do* with it, which the feature endpoints still gate.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetStates(System.Threading.CancellationToken)">
+            <summary>States and union territories.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetDistricts(System.Nullable{System.Int16},System.Threading.CancellationToken)">
+            <summary>
+            Districts, optionally narrowed to one state. Without the filter this is
+            the whole list, which the client can cache and filter itself.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetRoles(System.Nullable{System.Byte},System.Threading.CancellationToken)">
+             <summary>
+             Roles for one account type.
+            
+             Scoped to the account types the caller may administer: without that, the
+             create-user form would happily offer Super Admin to anyone who could
+             reach it, and the only thing stopping the escalation would be the check
+             in <c>UsersController.CreateUser</c>. Defence in depth.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetAccountTypes(System.Threading.CancellationToken)">
+            <summary>The nine account types.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetOrganisations(System.Nullable{System.Byte},System.Threading.CancellationToken)">
+            <summary>Organisations, optionally of one account type.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetLookup(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Values from one admin-editable lookup list, by its type code — e.g.
+            <c>AGENCY_CATEGORY</c>, <c>DOCUMENT_CATEGORY</c>, <c>KPI_UNIT</c>.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetSectors(System.Boolean,System.Threading.CancellationToken)">
+            <summary>NIC sectors.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetParameters(System.Boolean,System.Threading.CancellationToken)">
+            <summary>LEAN parameters (LP-01 .. LP-10).</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetCertificationLevels(System.Threading.CancellationToken)">
+            <summary>Bronze / Silver / Gold.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetSubsidyCategories(System.Threading.CancellationToken)">
+            <summary>Subsidy categories with their combined percentage.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetApplicationStatuses(System.String,System.Threading.CancellationToken)">
+            <summary>The application statuses, for filter dropdowns.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ReferenceDataController.GetUserFormReferenceData(System.Threading.CancellationToken)">
+             <summary>
+             Everything the Create New User form needs, in one call.
+            
+             The form opens with four dropdowns to populate; four round trips on a
+             government network is a visible delay, and they are always needed
+             together.
+             </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.UserFormReferenceData">
+            <summary>Everything the Create New User form needs, in one payload.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UserFormReferenceData.#ctor(System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.AccountTypeDto},System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.RoleDto},System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.StateDto},System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.DistrictDto},System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.LookupDto},System.Collections.Generic.IReadOnlyList{MCLS.Api.Controllers.OrganisationDto})">
+            <summary>Everything the Create New User form needs, in one payload.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.SectorsController">
+             <summary>
+             NIC 2008 industrial divisions offered to an MSME during registration.
+            
+             Sectors are never deleted, only disabled: enterprises and technologies point
+             at them, and removing a row would orphan records that are years old. The
+             "Disable" action on the design is therefore a status change, which is also
+             why the list has an All / Active / Inactive filter rather than a bin.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             NIC 2008 industrial divisions offered to an MSME during registration.
+            
+             Sectors are never deleted, only disabled: enterprises and technologies point
+             at them, and removing a row would orphan records that are years old. The
+             "Disable" action on the design is therefore a status change, which is also
+             why the list has an All / Active / Inactive filter rather than a bin.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.GetSectors(System.String,System.Nullable{System.Boolean},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The sector list behind Masters &gt; Sectors, with its search and status filter.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.GetSummary(System.Threading.CancellationToken)">
+            <summary>Header counters shown above the list.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.CreateSector(MCLS.Api.Controllers.SectorSaveRequest,System.Threading.CancellationToken)">
+            <summary>Adds a sector from the "Add Sector" card.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.GetSector(System.Int16,System.Threading.CancellationToken)">
+            <summary>One sector, for the edit form.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.UpdateSector(System.Int16,MCLS.Api.Controllers.SectorSaveRequest,System.Threading.CancellationToken)">
+            <summary>Saves the Edit Sector screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SectorsController.SetStatus(System.Int16,MCLS.Api.Controllers.StatusChangeRequest,System.Threading.CancellationToken)">
+            <summary>
+            The Enable / Disable confirmation dialogs. Disabling hides the sector
+            from new registrations; enterprises already mapped to it keep working.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.StatusChangeRequest">
+            <summary>Shared by every master's enable / disable dialog.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.SettingsController">
+             <summary>
+             The four Settings screens: System Settings, Audit logs, Error Logs and APIs.
+            
+             All of them sit behind <c>SETTINGS</c> rights because between them they
+             expose configuration, every administrative action taken on the portal, and
+             the integration endpoints — the three things an attacker would most like to
+             read.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             The four Settings screens: System Settings, Audit logs, Error Logs and APIs.
+            
+             All of them sit behind <c>SETTINGS</c> rights because between them they
+             expose configuration, every administrative action taken on the portal, and
+             the integration endpoints — the three things an attacker would most like to
+             read.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetSystemSettings(System.Threading.CancellationToken)">
+             <summary>
+             System Settings, grouped into the cards the screen shows.
+            
+             A setting marked sensitive returns its value masked. The screen has no
+             need for the plaintext — it renders a masked field and posts a
+             replacement — and returning it would put credentials in every browser's
+             network log.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.SaveSystemSettings(MCLS.Api.Controllers.SystemSettingsBulkSaveRequest,System.Threading.CancellationToken)">
+             <summary>
+             Saves the screen in one go, which is what the "Save Changes" button
+             does — a per-field PUT would leave the screen half-applied if one field
+             were rejected midway.
+            
+             Non-editable settings are refused rather than silently skipped: a screen
+             that reports success while dropping a field is worse than one that says
+             which field it will not take.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.ResetSystemSettings(System.Threading.CancellationToken)">
+            <summary>
+            Puts every editable setting back to what it shipped as — the screen's
+            "Reset to Default". Settings with no recorded default are left alone
+            rather than blanked.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.IsWellTyped(System.String,System.String)">
+            <summary>
+            Rejects a value the setting's own type cannot hold, so a typo in
+            "Session Timeout" cannot leave the portal with a timeout of "thirty".
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetPaymentGateways(System.Threading.CancellationToken)">
+            <summary>
+            The Payment Gateway Configuration panel: the gateways offered at
+            checkout, their priority order and their recent success rate.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.UpdatePaymentGateway(System.Int32,MCLS.Api.Controllers.PaymentGatewaySaveRequest,System.Threading.CancellationToken)">
+            <summary>Enables or disables one gateway from the panel.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.UpdateSystemSetting(System.Int32,MCLS.Api.Controllers.SystemSettingSaveRequest,System.Threading.CancellationToken)">
+            <summary>Saves one setting from the System Settings screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetAuditLogs(System.String,System.String,System.Nullable{System.Byte},System.Nullable{System.Int32},System.String,System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The Audit Logs screen: who did what, to which record, when.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetAuditSummary(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Threading.CancellationToken)">
+            <summary>
+            The four count tiles above the Audit Trail. Counted over the same period
+            the table is showing, so the tiles and the rows always agree.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetAuditFilters(System.Threading.CancellationToken)">
+            <summary>The USER / ROLE, MODULE and ACTION drop-downs on the filter bar.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetAuditLog(System.Int64,System.Threading.CancellationToken)">
+            <summary>One audit row including its before / after values.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetErrorLogs(System.String,System.String,System.String,System.Nullable{System.Byte},System.Nullable{System.Boolean},System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The Error Logs screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetErrorSummary(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Threading.CancellationToken)">
+            <summary>The five count tiles above the Error Log.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetErrorVolume(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            The "Error Volume — Last 14 Days" chart: a daily count of ERROR and
+            CRITICAL events, which is what the subtitle says it counts.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetErrorFilters(System.Threading.CancellationToken)">
+            <summary>The SEVERITY, MODULE and STATUS drop-downs on the filter bar.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.SetErrorStatus(System.String,MCLS.Api.Controllers.ErrorStatusRequest,System.Threading.CancellationToken)">
+            <summary>
+            Moves every occurrence of one fault to a new triage state, because the
+            screen acts on the code rather than on a single occurrence.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetErrorLog(System.Int64,System.Threading.CancellationToken)">
+            <summary>One error including its stack trace.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.ResolveErrorLog(System.Int64,MCLS.Api.Controllers.ResolveErrorRequest,System.Threading.CancellationToken)">
+            <summary>Marks an error resolved with a note.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.GetApiManagement(System.Threading.CancellationToken)">
+             <summary>The API Management screen.</summary>
+             <summary>
+             Everything the API Management screen draws: the four count tiles, the
+             issued keys, the published endpoints, the rate-limit tiers and the
+             outbound webhooks.
+            
+             Keys come back as a prefix mask only. There is deliberately no endpoint
+             anywhere that returns a usable key — it is shown once when generated.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.RevokeApiKey(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Revokes a key. There is no un-revoke: a key that has been withdrawn is
+            withdrawn, and the replacement is a new key with a new secret.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.SettingsController.UpdateApi(System.Int32,MCLS.Api.Controllers.ApiRegistrySaveRequest,System.Threading.CancellationToken)">
+            <summary>
+            Saves an API registration. <c>SecretRef</c> is deliberately not settable
+            here: it names a secret held outside the database, and the screen has no
+            business moving that pointer.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.ErrorGroupDto">
+            <summary>One fault on the Error Log, with every occurrence of it counted.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.ErrorGroupDto.#ctor(System.Int64,System.String,System.DateTime,System.String,System.Nullable{System.Byte},System.String,System.String,System.Int32,System.String)">
+            <summary>One fault on the Error Log, with every occurrence of it counted.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.TechnologiesController">
+             <summary>
+             The Technology Upgradation master: the TU-nn technologies an MSME can adopt
+             under the scheme.
+            
+             As the design's banner says, a technology added here becomes selectable in
+             Handholding, Assessments, Incentives and Reports, and disabling one hides it
+             from new records while leaving existing records untouched. That is exactly
+             why <c>IsActive</c> is a flag and there is no delete endpoint.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             The Technology Upgradation master: the TU-nn technologies an MSME can adopt
+             under the scheme.
+            
+             As the design's banner says, a technology added here becomes selectable in
+             Handholding, Assessments, Incentives and Reports, and disabling one hides it
+             from new records while leaving existing records untouched. That is exactly
+             why <c>IsActive</c> is a flag and there is no delete endpoint.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.GetTechnologies(System.String,System.Nullable{System.Int16},System.Nullable{System.Int16},System.Nullable{System.Boolean},System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>The Technology List, with search plus category and status filters.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.GetSummary(System.Threading.CancellationToken)">
+            <summary>The four counters across the top of the screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.GetCategories(System.Threading.CancellationToken)">
+            <summary>Categories for the Add Technology form's dropdown.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.GetTechnology(System.Int16,System.Threading.CancellationToken)">
+            <summary>One technology, for the Edit Technology screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.CreateTechnology(MCLS.Api.Controllers.TechnologySaveRequest,System.Threading.CancellationToken)">
+            <summary>Adds a technology from the "Add Technology" card.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.UpdateTechnology(System.Int16,MCLS.Api.Controllers.TechnologySaveRequest,System.Threading.CancellationToken)">
+            <summary>Saves the Edit Technology screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.TechnologiesController.SetStatus(System.Int16,MCLS.Api.Controllers.StatusChangeRequest,System.Threading.CancellationToken)">
+            <summary>The Enable / Disable Technology dialogs.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.UdyamController">
+             <summary>
+             Udyam registry lookup, used when an MSME registers.
+            
+             The applicant gives a Udyam number and the mobile on that registration; the
+             portal fetches the particulars rather than asking them to retype what the
+             Ministry already holds. Contact person, e-mail, designation and mobile are
+             still captured on the form — the registry does not carry them.
+            
+             Rate-limited on the "auth" policy: the endpoint takes a Udyam number plus a
+             mobile and reports whether they match, which is exactly the shape of an
+             enumeration oracle if left open.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UdyamController.#ctor(MCLS.Infrastructure.Udyam.IUdyamRegistry,MCLS.Infrastructure.Persistence.MclsDbContext,Microsoft.Extensions.Logging.ILogger{MCLS.Api.Controllers.UdyamController})">
+             <summary>
+             Udyam registry lookup, used when an MSME registers.
+            
+             The applicant gives a Udyam number and the mobile on that registration; the
+             portal fetches the particulars rather than asking them to retype what the
+             Ministry already holds. Contact person, e-mail, designation and mobile are
+             still captured on the form — the registry does not carry them.
+            
+             Rate-limited on the "auth" policy: the endpoint takes a Udyam number plus a
+             mobile and reports whether they match, which is exactly the shape of an
+             enumeration oracle if left open.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UdyamController.Lookup(MCLS.Api.Controllers.UdyamLookupRequest,System.Threading.CancellationToken)">
+            <summary>
+            Fetches a Udyam record and resolves its address and activity against the
+            portal's own masters.
+            </summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.UdyamLookupRequest.UdyamNumber">
+            <summary>e.g. UDYAM-UP-29-0003915</summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.UdyamLookupRequest.Mobile">
+            <summary>The mobile registered against that Udyam number.</summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.UdyamPlantDto">
+            <summary>
+            A plant as returned to the client, with its district resolved where the
+            registry's code matched.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UdyamPlantDto.#ctor(System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.Nullable{System.Int32})">
+            <summary>
+            A plant as returned to the client, with its district resolved where the
+            registry's code matched.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.UsersController">
+            <summary>
+            User Management — the nine account-type screens, create/view/edit, the
+            enable/disable flows and the permission editor.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,Microsoft.AspNetCore.Identity.UserManager{MCLS.Domain.Entities.Identity.ApplicationUser},MCLS.Application.Common.Interfaces.ICurrentUser,MCLS.Application.Common.Interfaces.ISequenceService,MCLS.Application.Common.Interfaces.ITokenService,MCLS.Application.Common.Interfaces.IEmailQueue,MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+            <summary>
+            User Management — the nine account-type screens, create/view/edit, the
+            enable/disable flows and the permission editor.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.GetAccountTypes(System.Threading.CancellationToken)">
+            <summary>The nine account-type cards with live counts.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.GetUsers(MCLS.Api.Controllers.UserListQuery,System.Threading.CancellationToken)">
+            <summary>A paged, filtered user list — the grid behind every type screen.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.GetPermissionMatrix(System.Threading.CancellationToken)">
+             <summary>One user, with their effective permissions.</summary>
+             <summary>
+             The Role &amp; Permission Matrix on the User Management landing screen:
+             which of the 15 modules each account type may open.
+            
+             Rows are account types rather than roles because that is how the screen
+             reads, but the grant actually lives on the role. Where an account type
+             has several roles the union is reported — the matrix answers "can this
+             kind of account reach this module at all", not "can every one of them".
+             Super Admin is listed separately for the same reason it is elsewhere: it
+             is a role inside Ministry of MSME, not a tenth account type.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.CreateUser(MCLS.Api.Controllers.CreateUserRequest,System.Threading.CancellationToken)">
+            <summary>Creates an account and e-mails the holder a welcome message.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.UpdateUser(System.Int32,MCLS.Api.Controllers.UpdateUserRequest,System.Threading.CancellationToken)">
+            <summary>Updates an account's editable details.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.SetStatus(System.Int32,MCLS.Api.Controllers.SetUserStatusRequest,System.Threading.CancellationToken)">
+            <summary>
+            Enables or disables an account. The reason is mandatory and is recorded
+            against the account — the portal asks for it before it will commit.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.GetPermissionMatrix(System.Int32,System.Threading.CancellationToken)">
+            <summary>The permission grid: every module/right, with the user's current state.</summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.ReplacePermissions(System.Int32,MCLS.Api.Controllers.ReplacePermissionsRequest,System.Threading.CancellationToken)">
+             <summary>
+             Replaces the user's permission overrides with the posted grid.
+            
+             The whole grid is sent rather than a diff: the procedure works out
+             which entries differ from the role and stores only those, so a user is
+             never frozen against a later role change.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.IsInScope(System.Byte)">
+            <summary>
+            Whether the caller's role administers this account type. An empty scope
+            means unrestricted (Super Admin).
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Controllers.UsersController.GenerateTemporaryPassword">
+            <summary>
+            A random password meeting the configured policy. Never returned or
+            logged — the holder sets their own through the reset link.
+            </summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.CreateUserRequest.OrganisationId">
+            <summary>
+            An existing organisation. Leave null and supply <see cref="P:MCLS.Api.Controllers.CreateUserRequest.Organisation"/>
+            instead to create one as part of the same request, which is what the
+            Create New User screens do.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Controllers.OrganisationDetailsRequest">
+             <summary>
+             The "{Account type} Details" section of Create New User.
+            
+             The screens capture the organisation rather than picking one: an
+             Implementing Agency is registered at the same moment its first nodal contact
+             is, and until then there is nothing to pick from. Labels differ per account
+             type (Organisation Name / Department Name / State Department) but they are
+             the same field underneath, so one shape serves all three.
+             </summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.OrganisationDetailsRequest.RegistrationNo">
+            <summary>Registration or CIN number. Implementing Agencies only, optional.</summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.OrganisationDetailsRequest.CategoryLookupId">
+            <summary>A master.LookupValue of type AGENCY_CATEGORY.</summary>
+        </member>
+        <member name="P:MCLS.Api.Controllers.SetUserStatusRequest.Reason">
+            <summary>Mandatory: the portal captures it before the change commits.</summary>
+        </member>
+        <member name="T:MCLS.Api.Middleware.CurrentUserService">
+            <summary>
+            Reads the caller out of the current request's claims. Registered scoped and
+            injected wherever the Application or Infrastructure layer needs to know who
+            is acting, so those layers never touch <c>HttpContext</c> themselves.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Middleware.CurrentUserService.#ctor(Microsoft.AspNetCore.Http.IHttpContextAccessor)">
+            <summary>
+            Reads the caller out of the current request's claims. Registered scoped and
+            injected wherever the Application or Infrastructure layer needs to know who
+            is acting, so those layers never touch <c>HttpContext</c> themselves.
+            </summary>
+        </member>
+        <member name="T:MCLS.Api.Middleware.ExceptionHandlingMiddleware">
+             <summary>
+             Turns an unhandled exception into an RFC 7807 problem response and records
+             it in <c>audit.ErrorLog</c>.
+            
+             The response carries a correlation id and nothing else about the failure.
+             The detail goes to the log, so a stack trace or a connection string can
+             never reach a browser, while support can still find the exact row from the
+             id the user quotes.
+             </summary>
+        </member>
+        <member name="M:MCLS.Api.Middleware.ExceptionHandlingMiddleware.#ctor(Microsoft.AspNetCore.Http.RequestDelegate,Microsoft.Extensions.Logging.ILogger{MCLS.Api.Middleware.ExceptionHandlingMiddleware},Microsoft.Extensions.Hosting.IHostEnvironment)">
+             <summary>
+             Turns an unhandled exception into an RFC 7807 problem response and records
+             it in <c>audit.ErrorLog</c>.
+            
+             The response carries a correlation id and nothing else about the failure.
+             The detail goes to the log, so a stack trace or a connection string can
+             never reach a browser, while support can still find the exact row from the
+             id the user quotes.
+             </summary>
+        </member>
+        <member name="F:MCLS.Api.Middleware.ExceptionHandlingMiddleware.ClientClosedRequest">
+            <summary>
+            "Client closed request". Not a standard code and not in
+            <see cref="T:Microsoft.AspNetCore.Http.StatusCodes"/>, but the honest answer when the caller has
+            already gone away.
+            </summary>
+        </member>
+        <member name="M:MCLS.Api.Middleware.ExceptionHandlingMiddleware.TryPersistAsync(Microsoft.AspNetCore.Http.HttpContext,System.Exception,System.Int32,System.Guid)">
+            <summary>
+            Writes the error row. Wrapped in its own try/catch: if the database is
+            what failed, the logging attempt must not replace the original error
+            with a second one.
+            </summary>
+        </member>
+        <member name="T:Program">
+            <summary>Exposed so the integration tests can spin up the same pipeline.</summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type)">
+            <summary>
+            Generates a documentation comment ID for a type.
+            Example: T:Namespace.Outer+Inner`1 becomes T:Namespace.Outer.Inner`1
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.PropertyInfo)">
+            <summary>
+            Generates a documentation comment ID for a property.
+            Example: P:Namespace.ContainingType.PropertyName or for an indexer P:Namespace.ContainingType.Item(System.Int32)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type,System.String)">
+            <summary>
+            Generates a documentation comment ID for a property given its container type and property name.
+            Example: P:Namespace.ContainingType.PropertyName
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.MethodInfo)">
+            <summary>
+            Generates a documentation comment ID for a method (or constructor).
+            For example:
+              M:Namespace.ContainingType.MethodName(ParamType1,ParamType2)~ReturnType
+              M:Namespace.ContainingType.#ctor(ParamType)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.GetTypeDocId(System.Type,System.Boolean,System.Boolean)">
+            <summary>
+            Generates a documentation ID string for a type.
+            This method handles nested types (replacing '+' with '.'),
+            generic types, arrays, pointers, by-ref types, and generic parameters.
+            The <paramref name="includeGenericArguments"/> flag controls whether
+            constructed generic type arguments are emitted, while <paramref name="omitGenericArity"/>
+            controls whether the generic arity marker (e.g. "`1") is appended.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.NormalizeDocId(System.String)">
+            <summary>
+            Normalizes a documentation comment ID to match the compiler-style format.
+            Strips the return type suffix for ordinary methods but retains it for conversion operators.
+            </summary>
+            <param name="docId">The documentation comment ID to normalize.</param>
+            <returns>The normalized documentation comment ID.</returns>
+        </member>
+    </members>
+</doc>

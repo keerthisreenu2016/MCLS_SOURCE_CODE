@@ -1,0 +1,564 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>MCLS.Domain</name>
+    </assembly>
+    <members>
+        <member name="T:MCLS.Domain.Common.IAuditable">
+            <summary>
+            Marks an entity whose creation and modification are tracked. The audit
+            interceptor fills these in on <c>SaveChanges</c>, so no handler has to
+            remember to set them.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Common.ISoftDeletable">
+            <summary>
+            Marks an entity that is hidden rather than removed. Queries filter these
+            out through a global query filter configured in <c>MclsDbContext</c>.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Common.IConcurrencyAware">
+            <summary>
+            Marks an entity carrying a SQL Server <c>rowversion</c>. EF Core turns this
+            into an optimistic-concurrency token: a stale update throws
+            <see cref="T:Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException"/>
+            rather than silently overwriting another user's edit.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Common.BaseEntity">
+            <summary>
+            Base for entities with an <see cref="T:System.Int32"/> surrogate key.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Common.AuditableEntity">
+            <summary>
+            Base for the common case: integer key, audit columns and a concurrency
+            token.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.Questionnaire">
+            <summary>
+            A versioned questionnaire for one certification level and sector.
+            Publishing freezes it: edits create a new version, so assessments already
+            scored against v1 stay reproducible.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Questionnaire.SectorId">
+            <summary>Null means the generic questionnaire, applying to every sector.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Questionnaire.Status">
+            <summary>Draft, Published or Retired.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.Requirement">
+            <summary>
+            A requirement card on the question builder: the narrative, its purpose,
+            benefits and the corrective action, all belonging to one LEAN parameter.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Requirement.Bullets">
+            <summary>Presentation-only bullet list, one bullet per line.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.Checkpoint">
+            <summary>One row of the checkpoint grid.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Checkpoint.ExpectedResponse">
+            <summary>The response expected when compliant: Yes, Partial or No.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.Assessment">
+            <summary>A scheduled assessment of one application by an accredited agency.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Assessment.AssessmentType">
+            <summary>OnSite, Desk or Surveillance.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Assessment.Status">
+            <summary>Scheduled, InProgress, NcRaised, QualityCheck, Completed or Cancelled.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.Assessment.Outcome">
+            <summary>Recommended or NotRecommended.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.AssessmentTeamMember.TeamRole">
+            <summary>Lead, Member or Observer.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.AssessmentResponse">
+            <summary>
+            One answer per checkpoint. The score is stored, not recomputed, so a later
+            change to a checkpoint's weight cannot rewrite a historical result.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.AssessmentResponse.Response">
+            <summary>Yes, Partial, No or NA.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.AssessmentResponse.ObservedValue">
+            <summary>The KPI reading observed on site.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.NonConformance">
+            <summary>
+            A non-conformance raised during assessment. An open <c>Major</c> NC blocks
+            certification — enforced in <c>assess.usp_Assessment_Finalise</c>.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.NonConformance.Severity">
+            <summary>Major, Minor or Observation.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Assess.NonConformance.Status">
+            <summary>Open, InProgress, Submitted, Closed or Waived.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Assess.ExamConfig">
+             <summary>
+             How one certification level's exam is marked — the "Weightages &amp; Pass
+             Marks Configuration" table on the Questionnaire Manager.
+            
+             <see cref="P:MCLS.Domain.Entities.Assess.ExamConfig.NegativeMarkPerWrong"/> is the rate, not a flag: the screen shows
+             "Yes (-0.25)" and "No", and a rate of zero IS "No". A separate boolean could
+             disagree with the rate.
+             </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.AuditLog">
+            <summary>
+            A tracked entity change. Written by the SaveChanges interceptor, so no
+            handler has to remember to log.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.AuditLog.UserName">
+            <summary>Denormalised so the trail survives the account being removed.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.AuditLog.RoleName">
+            <summary>
+            The role the actor held at the time. Stored rather than joined: the role
+            a user holds today is not necessarily the one they acted under, and
+            joining would silently rewrite history when somebody is promoted.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.AuditLog.Outcome">
+            <summary>Success or Failed — a refused action is still auditable.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.AuditLog.Action">
+            <summary>Insert, Update, Delete, Login, Export or StatusChange.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.AuditLog.OldValues">
+            <summary>JSON. Sensitive properties are excluded by the interceptor.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.ErrorLog">
+            <summary>
+            An unhandled exception. <see cref="P:MCLS.Domain.Entities.Audit.ErrorLog.CorrelationId"/> matches the trace id
+            shown to the user, so a support call maps to one row.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ErrorLog.Severity">
+            <summary>Warning, Error or Critical.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ErrorLog.ErrorCode">
+            <summary>
+            A stable identifier for the fault, e.g. ERR-PAY-5021. The screen groups
+            on this: grouping on the message would split one fault across every
+            variant of its wording.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ErrorLog.ModuleId">
+            <summary>Which part of the portal raised it.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ErrorLog.Status">
+            <summary>Open, Acknowledged or Resolved. Kept in step with IsResolved.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.ApiRegistry">
+            <summary>
+            An integration registered in Settings &gt; APIs. Secrets are never stored;
+            <see cref="P:MCLS.Domain.Entities.Audit.ApiRegistry.SecretRef"/> only names the configuration key holding one.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ApiRegistry.Direction">
+            <summary>Inbound or Outbound.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.SystemSetting">
+            <summary>
+            A Settings &gt; System entry. <see cref="P:MCLS.Domain.Entities.Audit.SystemSetting.DataType"/> tells the UI which
+            control to render and lets the API validate before saving.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.SystemSetting.DataType">
+            <summary>String, Int, Decimal, Bool, Date or Json.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.SystemSetting.IsSensitive">
+            <summary>Masked in the UI and excluded from the audit trail.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.SystemSetting.DefaultValue">
+            <summary>
+            What the setting shipped as. Without it the screen's "Reset to Default"
+            has nothing to reset to.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.SystemSetting.CategorySortOrder">
+            <summary>
+            Orders the group cards on the screen. The five drawn groups take 1-5;
+            everything else sorts after them at 90.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.SystemSetting.IconKey">
+            <summary>Which glyph the group card's tile shows.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.ApiKey">
+             <summary>
+             A key issued to a consumer of the portal's own API.
+            
+             Only <see cref="P:MCLS.Domain.Entities.Audit.ApiKey.KeyPrefix"/> — a mask such as <c>mcls_live_****4kA2</c> — is
+             ever returned. The secret is shown once at generation and stored hashed, so
+             no read path can leak a usable credential.
+             </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ApiKey.Status">
+            <summary>Live or Revoked.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.ApiEndpoint">
+            <summary>One route the portal publishes, with its 24-hour traffic.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.ApiEndpoint.Status">
+            <summary>Live or Deprecated.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.ApiRateLimit">
+            <summary>A rate-limit tier applied to callers.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.Webhook">
+            <summary>An outbound subscription the portal posts to.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.Webhook.Status">
+            <summary>Live, Paused or Failing.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Audit.PaymentGateway">
+             <summary>
+             A payment gateway offered to MSMEs at checkout, as listed on the System
+             Settings screen.
+            
+             <see cref="P:MCLS.Domain.Entities.Audit.PaymentGateway.MerchantKeyMask"/> is a mask such as <c>rzp_live_****7xK2</c>,
+             never a live key: the portal holds gateway credentials in configuration, so
+             there is nothing here worth stealing.
+             </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.PaymentGateway.RoleLabel">
+            <summary>Primary, Fallback or Disabled — drawn under the name.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Audit.PaymentGateway.Mode">
+            <summary>Live or Test.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Comm.EmailTemplate">
+            <summary>
+            A transactional e-mail template. <see cref="P:MCLS.Domain.Entities.Comm.EmailTemplate.AvailableTags"/> is both the
+            editor's palette and the renderer's whitelist, so an unknown merge tag is a
+            validation error rather than a silent blank.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Comm.EmailTemplate.AvailableTags">
+            <summary>Comma-separated, e.g. <c>{{user_name}},{{unit_name}}</c>.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Comm.EmailCampaign">
+            <summary>A one-off broadcast to a chosen set of account types.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Comm.EmailCampaign.Status">
+            <summary>Draft, Scheduled, Sending, Sent, Cancelled or Failed.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Comm.EmailMessage">
+            <summary>
+            The outbox. A hosted service claims queued rows and sends them; nothing is
+            sent inline on a request thread.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Comm.EmailMessage.Status">
+            <summary>Queued, Sending, Sent, Failed or Cancelled.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Fee.SubsidyCategory">
+            <summary>
+            A subsidy slab. 90% base for everyone, plus 5% for the priority categories.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Fee.SubsidyCategory.TotalSubsidyPercent">
+            <summary>
+            Computed and persisted in the database. Read-only here so the
+            application can never write a value that disagrees with its parts.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Fee.FeeRate">
+            <summary>
+            The fee for a certification level, versioned by effective date. The current
+            rate is the row with a null <see cref="P:MCLS.Domain.Entities.Fee.FeeRate.EffectiveTo"/>.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Fee.FeeRate.AmountInclusiveGst">
+            <summary>Inclusive of GST, matching how the Fee Structure screen states it.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Fee.TdsSection">
+            <summary>A TDS section: 194C for contractors, 194J for professional services.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Fee.Invoice">
+            <summary>
+            An invoice against an application. The subsidy split is frozen at issue:
+            rates change, issued invoices must not.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Fee.Invoice.Status">
+            <summary>Issued, PartPaid, Paid or Cancelled.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Fee.Payment.PaymentMode">
+            <summary>NEFT, RTGS, UPI, Card, NetBanking, DD, Cheque or Other.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Fee.Payment.TransactionRef">
+            <summary>
+            Gateway or bank reference. Unique when present, so a duplicated gateway
+            callback cannot post the same receipt twice.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Fee.Payment.Status">
+            <summary>Pending, Success, Failed or Refunded.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.ApplicationUser">
+            <summary>
+            A portal account. Extends ASP.NET Core Identity's user with the columns the
+            scheme needs: the MCLS user code, the account type, the owning organisation
+            and the jurisdiction the account is scoped to.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.ApplicationUser.UserCode">
+            <summary>Human-readable identifier, e.g. <c>MCLS-IA-000142</c>.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.ApplicationUser.Initials">
+            <summary>Two-letter avatar chip, e.g. "CR". Derived from the name when blank.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.ApplicationUser.Jurisdiction">
+            <summary>Display scope: "National", "Maharashtra", "Silver &amp; Gold".</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.ApplicationUser.MustChangePassword">
+            <summary>
+            Set on every account the portal creates. The sign-in flow redirects to
+            the change-password screen while this is true.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.AccountType">
+            <summary>One of the nine managed account types.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.AccountType.UserCodePrefix">
+            <summary>Three-letter segment of the user code, e.g. "IA".</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.AccountType.CanCreateDirectly">
+            <summary>
+            Whether the type card offers "Create New User" directly. Only three of
+            the nine do; the rest are created from within their own list screen.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.AccountType.IsUserManaged">
+            <summary>
+            True for the nine account types User Management administers. MSME
+            Enterprise is false: it is an audience documents are published to, not a
+            portal account the Ministry issues.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.Module">
+            <summary>A sidebar module. Data rather than an enum so Settings can reorder them.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.Permission">
+            <summary>A (module, right) pair. <see cref="P:MCLS.Domain.Entities.Identity.Permission.PermissionKey"/> is the JWT claim value.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.Permission.PermissionKey">
+            <summary>e.g. <c>USER_MGMT.edit</c>.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.Role.IsSystemRole">
+            <summary>Seeded roles cannot be deleted or renamed by the portal.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.UserManagementScope">
+            <summary>
+            Which account types a role may administer. An Implementing Agency admin
+            manages delivery-side accounts only, never a government one.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.UserPermissionOverride">
+            <summary>
+            A per-user tweak away from the role's grant, set on the Edit Permissions
+            screen. <c>IsGranted = false</c> revokes a right the role gives.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.UserStatusHistory">
+            <summary>
+            Every enable/disable, with the reason the portal insists on before it will
+            commit the change.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.Organisation">
+            <summary>
+            The body an account belongs to: an implementing agency, a ministry
+            department, a state directorate, a consulting firm or an assessment agency.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Identity.Organisation.RegistrationNo">
+            <summary>CIN or other registration number.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.RefreshToken">
+            <summary>
+            A rotating refresh token. Only the SHA-256 hash is persisted, so a database
+            disclosure yields nothing usable.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Identity.LoginAudit">
+            <summary>Sign-in attempts, successful and not.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Incentive.IncentiveProvider">
+            <summary>
+            One of the four Incentives sub-menus: Ministry of MSME, State Govt.,
+            Financial Institutions or Others.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Incentive.Incentive.AdministeringBody">
+            <summary>The body actually administering it, e.g. "Ministry of MSME / QCI".</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Incentive.Incentive.CertificationLevelId">
+            <summary>Null means available at every certification level ("Both").</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Incentive.Incentive.StateId">
+            <summary>Null means national; set for a state-specific incentive.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Incentive.Incentive.Status">
+            <summary>Draft, Active, Suspended or Closed.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Incentive.IncentiveDisbursement">
+            <summary>
+            What an enterprise actually received. The beneficiary counts and amounts on
+            the Incentives cards are rolled up from these, never keyed in.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Incentive.IncentiveDisbursement.Status">
+            <summary>Sanctioned, Disbursed, Rejected or Withdrawn.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Master.State.IsNorthEastern">
+            <summary>
+            Drives the NER subsidy slab. A column rather than a hard-coded list, so
+            a policy change is a data edit.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Master.Sector">
+            <summary>An NIC-2008 two-digit manufacturing division.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Master.Parameter">
+            <summary>A LEAN parameter, e.g. <c>LP-01 5S — Workplace Organisation</c>.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Master.SectorParameter">
+            <summary>
+            Which parameters apply to a sector. A parameter with no rows here applies
+            to every sector.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Master.Technology.SectorId">
+            <summary>Null means "All Sectors".</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Master.Document">
+            <summary>
+            A document in the shared library. Files live on disk; only metadata is held
+            here, which keeps the database small enough to restore quickly.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Master.DocumentVersion.StoredFileName">
+            <summary>
+            A GUID-based name. The uploaded name is never used on disk, so a
+            crafted file name cannot escape the upload folder.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Master.DocumentAudience">
+            <summary>Which account types a document is visible to.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Msme.Enterprise">
+            <summary>A registered MSME unit.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Enterprise.SubsidyCategoryId">
+            <summary>Decides the subsidy slab: GEN, WOM, SC, ST, NER or OPA.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Enterprise.EnterpriseSize">
+            <summary>Micro, Small or Medium.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Enterprise.Gender">
+            <summary>Promoter gender, as the registry reports it. Backs the Gender panel.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Enterprise.SocialCategory">
+            <summary>General / OBC / SC / ST. Backs the Social Category panel.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Enterprise.NicTwoDigit">
+            <summary>NIC 2008 division, e.g. "32". Joins to <see cref="P:MCLS.Domain.Entities.Msme.Enterprise.Sector"/>.NicCode.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Enterprise.UdyamRawResponse">
+            <summary>The response as received, so a new registry field can be backfilled.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.CertificationLevel.RequiresAssessment">
+            <summary>Bronze is self-declared and needs no accredited assessment.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.ApplicationStatus.Stage">
+            <summary>Handholding, Assessment or Closed — the two sidebar sections plus terminal.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Msme.ApplicationStatusTransition">
+            <summary>
+            A legal move in the workflow. Held as data so the pipeline can be corrected
+            without redeploying the API.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Msme.Application">
+            <summary>One enterprise's pursuit of one certification level.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.Application.LatestScore">
+            <summary>
+            Latest assessment score. Denormalised for the dashboard and list
+            screens; maintained by <c>assess.usp_Assessment_Finalise</c>.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Msme.HandholdingActivity">
+            <summary>A consultant visit or intervention during the handholding stage.</summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.HandholdingActivity.ActivityType">
+            <summary>Visit, Training, Review, Submission or Other.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Msme.EnterpriseActivity">
+            <summary>
+            One NIC activity from the Udyam record. Repeating, so it is a child table:
+            flattening it onto the enterprise would keep only the first.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.EnterpriseActivity.Activity">
+            <summary>Manufacturing or Services.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Entities.Msme.EnterprisePlant">
+            <summary>
+            A plant or unit under the enterprise. Also repeating, and it carries its own
+            district — a unit is regularly in a different district from the registered
+            office, which matters for the subsidy classification.
+            </summary>
+        </member>
+        <member name="P:MCLS.Domain.Entities.Msme.EnterprisePlant.UamNo">
+            <summary>The pre-Udyam Udyog Aadhaar number, still quoted on older records.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Enums.AccountTypeId">
+            <summary>
+            The nine managed account types. Values match
+            <c>auth.AccountType.AccountTypeId</c>; Super Admin is a role inside
+            <see cref="F:MCLS.Domain.Enums.AccountTypeId.MinistryOfMsme"/>, not a type of its own.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Enums.ModuleId">
+            <summary>
+            The fifteen sidebar modules, in sidebar order. Values match
+            <c>auth.Module.ModuleId</c>.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Enums.RightTypeId">
+            <summary>The five rights each module can carry.</summary>
+        </member>
+        <member name="T:MCLS.Domain.Enums.ApplicationStatusId">
+            <summary>
+            The application state machine. Legal transitions live in
+            <c>msme.ApplicationStatusTransition</c>, not in code, so the workflow can
+            be corrected without a deployment.
+            </summary>
+        </member>
+        <member name="T:MCLS.Domain.Enums.Permissions">
+            <summary>
+            Permission keys as the API and the JWT use them: <c>MODULE.right</c>, e.g.
+            <c>USER_MGMT.edit</c>. Declared as constants so a controller attribute is
+            checked at compile time instead of relying on a hand-typed string.
+            </summary>
+        </member>
+        <member name="M:MCLS.Domain.Enums.Permissions.Key(System.String,System.String)">
+            <summary>Builds the <c>MODULE.right</c> key.</summary>
+        </member>
+    </members>
+</doc>

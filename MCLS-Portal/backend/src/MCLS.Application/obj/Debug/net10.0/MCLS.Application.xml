@@ -1,0 +1,129 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>MCLS.Application</name>
+    </assembly>
+    <members>
+        <member name="T:MCLS.Application.Common.Interfaces.ICurrentUser">
+            <summary>
+            The caller behind the current request. Injected rather than reaching for
+            <c>HttpContext</c>, so handlers stay testable and the Application layer
+            keeps no dependency on ASP.NET Core.
+            </summary>
+        </member>
+        <member name="P:MCLS.Application.Common.Interfaces.ICurrentUser.Permissions">
+            <summary>Effective permission keys, e.g. <c>USER_MGMT.edit</c>.</summary>
+        </member>
+        <member name="P:MCLS.Application.Common.Interfaces.ICurrentUser.ManageableAccountTypes">
+            <summary>Account types this user's role may administer.</summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.IDateTimeProvider">
+            <summary>
+            Wall-clock access, injected so tests can freeze time rather than sleep.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.ITokenService">
+            <summary>Issues and validates the portal's JWTs.</summary>
+        </member>
+        <member name="M:MCLS.Application.Common.Interfaces.ITokenService.CreateAccessTokenAsync(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Builds an access token carrying the user's identity and their effective
+            permission claims.
+            </summary>
+        </member>
+        <member name="M:MCLS.Application.Common.Interfaces.ITokenService.CreateRefreshTokenAsync(System.Int32,System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Issues a refresh token, returning the clear value for the client. Only
+            its SHA-256 hash is persisted.
+            </summary>
+        </member>
+        <member name="M:MCLS.Application.Common.Interfaces.ITokenService.ValidateAndRotateRefreshTokenAsync(System.String,System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Validates a refresh token and rotates it, returning the user it belongs
+            to along with the replacement token. Returns null when the token is
+            unknown, expired, already revoked, or its account is no longer active.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.RefreshResult">
+            <summary>The outcome of a successful refresh-token rotation.</summary>
+            <param name="UserId">The account the presented token belonged to.</param>
+            <param name="RefreshToken">The replacement token, in clear, for the client.</param>
+            <param name="ExpiresOnUtc">When the replacement expires.</param>
+        </member>
+        <member name="M:MCLS.Application.Common.Interfaces.RefreshResult.#ctor(System.Int32,System.String,System.DateTime)">
+            <summary>The outcome of a successful refresh-token rotation.</summary>
+            <param name="UserId">The account the presented token belonged to.</param>
+            <param name="RefreshToken">The replacement token, in clear, for the client.</param>
+            <param name="ExpiresOnUtc">When the replacement expires.</param>
+        </member>
+        <member name="P:MCLS.Application.Common.Interfaces.RefreshResult.UserId">
+            <summary>The account the presented token belonged to.</summary>
+        </member>
+        <member name="P:MCLS.Application.Common.Interfaces.RefreshResult.RefreshToken">
+            <summary>The replacement token, in clear, for the client.</summary>
+        </member>
+        <member name="P:MCLS.Application.Common.Interfaces.RefreshResult.ExpiresOnUtc">
+            <summary>When the replacement expires.</summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.ISequenceService">
+            <summary>
+            Hands out the portal's human-readable identifiers, backed by
+            <c>audit.usp_NextSequence</c> so concurrent callers cannot collide.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.IEmailQueue">
+            <summary>
+            Queues e-mail. Nothing is sent on the request thread: a hosted service
+            drains the outbox, so an SMTP outage never blocks a user action.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.IFileStorage">
+            <summary>
+            Reads and writes uploaded files. Implementations store outside the web root
+            so no upload is ever directly reachable over HTTP.
+            </summary>
+        </member>
+        <member name="M:MCLS.Application.Common.Interfaces.IFileStorage.SaveAsync(System.IO.Stream,System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Saves a stream and returns the generated name plus its path relative to
+            the storage root. The original name is never used on disk.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Interfaces.ISystemSettings">
+            <summary>Typed access to Settings &gt; System, cached and invalidated on write.</summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Models.PagedResult`1">
+            <summary>
+            A page of rows plus the count the grid needs for its pager.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Models.PagedQuery">
+            <summary>
+            Query parameters shared by every list screen. Clamped in the setters rather
+            than at each call site, so a caller cannot ask for a million rows.
+            </summary>
+        </member>
+        <member name="P:MCLS.Application.Common.Models.PagedQuery.Search">
+            <summary>Free-text search across the columns the screen searches.</summary>
+        </member>
+        <member name="P:MCLS.Application.Common.Models.PagedQuery.SortBy">
+            <summary>Column to sort by. Validated against an allow-list per query.</summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Models.Result">
+            <summary>
+            The outcome of an operation that can fail for an expected reason.
+            Exceptions stay for the unexpected; this covers "the user asked for
+            something that is not allowed", which is not exceptional.
+            </summary>
+        </member>
+        <member name="T:MCLS.Application.Common.Models.Result`1">
+            <inheritdoc cref="T:MCLS.Application.Common.Models.Result"/>
+        </member>
+        <member name="T:MCLS.Application.Common.Models.ResultErrorKind">
+            <summary>
+            Why a <see cref="T:MCLS.Application.Common.Models.Result"/> failed. The API maps these onto status codes in
+            one place, so a handler never picks an HTTP code itself.
+            </summary>
+        </member>
+    </members>
+</doc>

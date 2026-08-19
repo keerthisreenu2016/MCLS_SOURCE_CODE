@@ -1,0 +1,353 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>MCLS.Infrastructure</name>
+    </assembly>
+    <members>
+        <member name="M:MCLS.Infrastructure.DependencyInjection.RunStartupChecksAsync(System.IServiceProvider)">
+             <summary>
+             Verifies at startup that the database is reachable and seeded, and
+             creates the bootstrap Super Admin on a fresh install.
+            
+             Deliberately does NOT create or migrate schema: that belongs to the SQL
+             scripts under <c>/database</c>, run by the deployment process under a
+             login that has DDL rights. The API's own login does not.
+             </summary>
+        </member>
+        <member name="P:MCLS.Infrastructure.Email.SmtpOptions.BatchSize">
+            <summary>How many queued messages one dispatch cycle sends.</summary>
+        </member>
+        <member name="P:MCLS.Infrastructure.Email.SmtpOptions.PollSeconds">
+            <summary>Seconds between dispatch cycles.</summary>
+        </member>
+        <member name="P:MCLS.Infrastructure.Email.SmtpOptions.PickupDirectoryOnly">
+            <summary>
+            When true, messages are marked sent without contacting an SMTP server.
+            For development and for a UAT environment that must not e-mail real
+            officials.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Email.EmailQueueService">
+            <summary>
+            Writes to the outbox. Nothing is sent on the request thread, so an SMTP
+            outage delays mail but never fails the user action that triggered it.
+            </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Email.EmailQueueService.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.IDateTimeProvider,Microsoft.Extensions.Logging.ILogger{MCLS.Infrastructure.Email.EmailQueueService})">
+            <summary>
+            Writes to the outbox. Nothing is sent on the request thread, so an SMTP
+            outage delays mail but never fails the user action that triggered it.
+            </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Email.EmailQueueService.Merge(System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String})">
+            <summary>
+            Substitutes <c>{{tag}}</c> placeholders. Values are HTML-encoded, so a
+            unit name containing markup cannot inject into the message body.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Email.EmailDispatchService">
+             <summary>
+             Drains the outbox on a timer.
+            
+             Claims a batch by flipping it to <c>Sending</c> in one statement before
+             sending anything, so two application-pool workers (or two servers in a
+             farm) cannot pick up the same message.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Email.EmailDispatchService.#ctor(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory,Microsoft.Extensions.Options.IOptions{MCLS.Infrastructure.Email.SmtpOptions},Microsoft.Extensions.Logging.ILogger{MCLS.Infrastructure.Email.EmailDispatchService})">
+             <summary>
+             Drains the outbox on a timer.
+            
+             Claims a batch by flipping it to <c>Sending</c> in one statement before
+             sending anything, so two application-pool workers (or two servers in a
+             farm) cannot pick up the same message.
+             </summary>
+        </member>
+        <member name="P:MCLS.Infrastructure.Files.FileStorageOptions.RootPath">
+            <summary>
+            Absolute path to the upload root. Must sit OUTSIDE the site's wwwroot
+            so no upload is directly reachable over HTTP — every download goes
+            through an authorised controller action.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Files.LocalFileStorage">
+             <summary>
+             Stores uploads on the server's file system (a local disk, or a UNC share
+             when the API is load balanced).
+            
+             The uploaded file name is never used on disk: a GUID name is generated and
+             the original is kept only as metadata. That removes path traversal,
+             overwriting and reserved-name problems in one step rather than trying to
+             sanitise the supplied name.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Files.LocalFileStorage.#ctor(Microsoft.Extensions.Options.IOptions{MCLS.Infrastructure.Files.FileStorageOptions},Microsoft.Extensions.Logging.ILogger{MCLS.Infrastructure.Files.LocalFileStorage})">
+             <summary>
+             Stores uploads on the server's file system (a local disk, or a UNC share
+             when the API is load balanced).
+            
+             The uploaded file name is never used on disk: a GUID name is generated and
+             the original is kept only as metadata. That removes path traversal,
+             overwriting and reserved-name problems in one step rather than trying to
+             sanitise the supplied name.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Files.LocalFileStorage.ResolveWithinRoot(System.String,System.String)">
+            <summary>
+            Resolves a stored path and proves it is inside the configured root.
+            Even though stored names are generated, this guards against a corrupted
+            or tampered database row pointing somewhere it should not.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Identity.JwtOptions">
+            <summary>Signing and lifetime settings, bound from the <c>Jwt</c> configuration section.</summary>
+        </member>
+        <member name="P:MCLS.Infrastructure.Identity.JwtOptions.SigningKey">
+            <summary>
+            HMAC signing key. Must be at least 32 bytes. Supplied from user secrets
+            in development and from the environment or a machine credential in
+            production — never from appsettings.json.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Identity.JwtTokenService">
+            <summary>
+            Issues access tokens carrying the user's effective permissions, and manages
+            rotating refresh tokens.
+            </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Identity.JwtTokenService.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,Microsoft.Extensions.Options.IOptions{MCLS.Infrastructure.Identity.JwtOptions},MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+            <summary>
+            Issues access tokens carrying the user's effective permissions, and manages
+            rotating refresh tokens.
+            </summary>
+        </member>
+        <member name="F:MCLS.Infrastructure.Identity.JwtTokenService.PermissionClaimType">
+            <summary>Claim type carrying one permission key, e.g. <c>USER_MGMT.edit</c>.</summary>
+        </member>
+        <member name="F:MCLS.Infrastructure.Identity.JwtTokenService.ManageableTypeClaimType">
+            <summary>Claim type carrying an account type this user may administer.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Persistence.Configurations.AccountTypeConfiguration">
+            <summary>
+            Mappings for the identity schema. These mirror
+            <c>database/02-schema/01-auth.sql</c>; the SQL is the source of truth
+            and this configuration is written to match it.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Persistence.DbSeeder">
+             <summary>
+             Creates the one account the SQL seed cannot: the bootstrap Super Admin.
+            
+             Its password has to be hashed with ASP.NET Core Identity's
+             <see cref="T:Microsoft.AspNetCore.Identity.IPasswordHasher`1"/>, which is a .NET algorithm with a
+             versioned format — a T-SQL script cannot produce a hash Identity will
+             later accept. So the SQL seed creates the organisations and this creates
+             the account.
+             </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor">
+             <summary>
+             Fills in the audit columns and writes the audit trail on every save, so no
+             controller or handler has to remember to do either.
+            
+             Two passes are needed. Before saving, entity state is still available and
+             the old/new values can be read. Generated keys, however, are not: an
+             inserted row has no id yet. So audit entries are built before the save and
+             their entity keys resolved after it, then written in a second save.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor.#ctor(MCLS.Application.Common.Interfaces.ICurrentUser,MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+             <summary>
+             Fills in the audit columns and writes the audit trail on every save, so no
+             controller or handler has to remember to do either.
+            
+             Two passes are needed. Before saving, entity state is still available and
+             the old/new values can be read. Generated keys, however, are not: an
+             inserted row has no id yet. So audit entries are built before the save and
+             their entity keys resolved after it, then written in a second save.
+             </summary>
+        </member>
+        <member name="F:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor.RedactedProperties">
+            <summary>
+            Property names never written to the trail, whatever entity they are on.
+            Matching is case-insensitive and by exact name.
+            </summary>
+        </member>
+        <member name="F:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor.ExcludedEntities">
+            <summary>
+            Entities whose changes are not worth a trail entry. The audit tables
+            themselves are excluded, or writing an entry would generate another.
+            </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor.StampAuditColumns(Microsoft.EntityFrameworkCore.DbContext)">
+            <summary>Sets CreatedOn/CreatedBy and ModifiedOn/ModifiedBy.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor.PendingAudit">
+            <summary>An audit row plus the entry it came from, so its key can be read after the save.</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Persistence.Interceptors.AuditSaveChangesInterceptor.PendingAudit.#ctor(MCLS.Domain.Entities.Audit.AuditLog,Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry)">
+            <summary>An audit row plus the entry it came from, so its key can be read after the save.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Persistence.MclsDbContext">
+             <summary>
+             The portal's EF Core context.
+            
+             Two things are worth knowing before changing it:
+            
+              * The schema is owned by the SQL scripts in <c>/database</c>, not by EF
+                migrations. The model here is configured to match those scripts exactly.
+                <c>dotnet ef migrations</c> is used only to verify the two agree — see
+                <c>docs/database-and-ef.md</c>.
+              * The runtime login has no DELETE right on most tables. Soft-deletable
+                entities are filtered globally, so a plain query never returns them.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Persistence.MclsDbContext.#ctor(Microsoft.EntityFrameworkCore.DbContextOptions{MCLS.Infrastructure.Persistence.MclsDbContext})">
+             <summary>
+             The portal's EF Core context.
+            
+             Two things are worth knowing before changing it:
+            
+              * The schema is owned by the SQL scripts in <c>/database</c>, not by EF
+                migrations. The model here is configured to match those scripts exactly.
+                <c>dotnet ef migrations</c> is used only to verify the two agree — see
+                <c>docs/database-and-ef.md</c>.
+              * The runtime login has no DELETE right on most tables. Soft-deletable
+                entities are filtered globally, so a plain query never returns them.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Persistence.MclsDbContext.ApplyGlobalConventions(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <summary>
+            Conventions applied across every entity, so an individual configuration
+            only has to state what is unusual about it.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Services.SystemDateTimeProvider">
+            <summary>Wall clock. Swapped for a fake in tests.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Services.SequenceService">
+             <summary>
+             Hands out human-readable identifiers via <c>audit.usp_NextSequence</c>.
+            
+             This goes through the procedure rather than a LINQ MAX()+1 because the
+             procedure's single UPDATE is atomic: two concurrent registrations cannot
+             receive the same application number.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Services.SequenceService.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext)">
+             <summary>
+             Hands out human-readable identifiers via <c>audit.usp_NextSequence</c>.
+            
+             This goes through the procedure rather than a LINQ MAX()+1 because the
+             procedure's single UPDATE is atomic: two concurrent registrations cannot
+             receive the same application number.
+             </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Services.SystemSettingsService">
+             <summary>
+             Typed access to Settings &gt; System, cached in memory.
+            
+             Settings are read on nearly every request (upload limits, retention, feature
+             flags) and change rarely, so they are cached for the process lifetime and
+             invalidated explicitly on write. In a multi-server farm each node keeps its
+             own copy; a change therefore takes effect on other nodes at the next app
+             pool recycle. That is acceptable for these values and is documented in
+             deploy/README.md.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Services.SystemSettingsService.#ctor(MCLS.Infrastructure.Persistence.MclsDbContext,MCLS.Application.Common.Interfaces.IDateTimeProvider)">
+             <summary>
+             Typed access to Settings &gt; System, cached in memory.
+            
+             Settings are read on nearly every request (upload limits, retention, feature
+             flags) and change rarely, so they are cached for the process lifetime and
+             invalidated explicitly on write. In a multi-server farm each node keeps its
+             own copy; a change therefore takes effect on other nodes at the next app
+             pool recycle. That is acceptable for these values and is documented in
+             deploy/README.md.
+             </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Udyam.UdyamOptions">
+             <summary>
+             Configuration for the Udyam registry lookup.
+            
+             <see cref="P:MCLS.Infrastructure.Udyam.UdyamOptions.Token"/> is a credential and must never be committed. It is read
+             from user secrets in development and from an environment variable or the IIS
+             configuration editor in production, exactly like Jwt:SigningKey.
+             </summary>
+        </member>
+        <member name="P:MCLS.Infrastructure.Udyam.UdyamOptions.Enabled">
+            <summary>Turns the lookup off entirely, e.g. for an offline demo.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Udyam.UdyamRecord">
+            <summary>What the registry knows about an enterprise.</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamRecord.#ctor(System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.Nullable{System.Boolean},System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.Nullable{System.DateOnly},System.Nullable{System.DateOnly},System.Nullable{System.Int32},System.String,System.String,System.String,System.String,System.Nullable{System.Boolean},System.String,System.Nullable{System.DateOnly},System.Collections.Generic.IReadOnlyList{MCLS.Infrastructure.Udyam.UdyamActivity},System.Collections.Generic.IReadOnlyList{MCLS.Infrastructure.Udyam.UdyamPlant},System.String)">
+            <summary>What the registry knows about an enterprise.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Udyam.UdyamActivity">
+            <summary>One NIC activity. The registry may report several.</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamActivity.#ctor(System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>One NIC activity. The registry may report several.</summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Udyam.UdyamPlant">
+            <summary>One plant or unit, with its own address and district.</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamPlant.#ctor(System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>One plant or unit, with its own address and district.</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.IUdyamRegistry.GetAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Looks an enterprise up. Returns null when the registry has no such
+            record or the mobile number does not match the one on it.
+            </summary>
+        </member>
+        <member name="T:MCLS.Infrastructure.Udyam.UdyamRegistryClient">
+             <summary>
+             Reads the Ministry's Udyam registry.
+            
+             The service answers with XML, not JSON, and returns HTTP 200 with an empty
+             or error-shaped body when a number is unknown — so a 200 is not on its own
+             evidence of a hit, and the response has to be inspected.
+            
+             Three fields are the reason this exists at all: LG_ST_Code and LG_DT_Code
+             let the portal resolve the address against master.State / master.District by
+             code rather than by matching spelling, and Two_DigitActivity maps onto
+             master.Sector.NicCode. Gender, SocialCategory and EnterpriseType then feed
+             the dashboard's demographic panels.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamRegistryClient.#ctor(System.Net.Http.HttpClient,Microsoft.Extensions.Options.IOptions{MCLS.Infrastructure.Udyam.UdyamOptions},Microsoft.Extensions.Logging.ILogger{MCLS.Infrastructure.Udyam.UdyamRegistryClient})">
+             <summary>
+             Reads the Ministry's Udyam registry.
+            
+             The service answers with XML, not JSON, and returns HTTP 200 with an empty
+             or error-shaped body when a number is unknown — so a 200 is not on its own
+             evidence of a hit, and the response has to be inspected.
+            
+             Three fields are the reason this exists at all: LG_ST_Code and LG_DT_Code
+             let the portal resolve the address against master.State / master.District by
+             code rather than by matching spelling, and Two_DigitActivity maps onto
+             master.Sector.NicCode. Gender, SocialCategory and EnterpriseType then feed
+             the dashboard's demographic panels.
+             </summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamRegistryClient.ParseDate(System.String)">
+            <summary>Registry dates are dd/MM/yyyy.</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamRegistryClient.CodeOf(System.String)">
+            <summary>"32-Other manufacturing" -&gt; "32".</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamRegistryClient.TextOf(System.String)">
+            <summary>"32-Other manufacturing" -&gt; "Other manufacturing".</summary>
+        </member>
+        <member name="M:MCLS.Infrastructure.Udyam.UdyamRegistryClient.Titleise(System.String)">
+            <summary>
+            The registry shouts place names ("UTTAR PRADESH"). The portal shows them
+            in title case, and the code is what it actually joins on, so this is
+            presentation only.
+            </summary>
+        </member>
+    </members>
+</doc>

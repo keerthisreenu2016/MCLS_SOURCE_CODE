@@ -1,0 +1,36 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\DELL\\Downloads\\MCLS-Portal\\backend\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{B1000000-0000-0000-0000-000000000004}|src\\MCLS.Api\\MCLS.Api.csproj|c:\\users\\dell\\downloads\\mcls-portal\\backend\\src\\mcls.api\\mcls.api.csproj||{04B8AB82-A572-4FEF-95CE-5222444B6B64}|",
+      "RelativeMoniker": "D:0:0:{B1000000-0000-0000-0000-000000000004}|src\\MCLS.Api\\MCLS.Api.csproj|solutionrelative:src\\mcls.api\\mcls.api.csproj||{04B8AB82-A572-4FEF-95CE-5222444B6B64}|"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "MCLS.Api",
+              "DocumentMoniker": "C:\\Users\\DELL\\Downloads\\MCLS-Portal\\backend\\src\\MCLS.Api\\MCLS.Api.csproj",
+              "RelativeDocumentMoniker": "src\\MCLS.Api\\MCLS.Api.csproj",
+              "ToolTip": "C:\\Users\\DELL\\Downloads\\MCLS-Portal\\backend\\src\\MCLS.Api\\MCLS.Api.csproj",
+              "RelativeToolTip": "src\\MCLS.Api\\MCLS.Api.csproj",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
+              "WhenOpened": "2026-08-19T07:56:00.572Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

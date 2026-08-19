@@ -1,0 +1,14 @@
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\bin\Debug\net10.0\MCLS.Domain.deps.json
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\bin\Debug\net10.0\MCLS.Domain.dll
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\bin\Debug\net10.0\MCLS.Domain.pdb
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\bin\Debug\net10.0\MCLS.Domain.xml
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.csproj.AssemblyReference.cache
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.AssemblyInfoInputs.cache
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.AssemblyInfo.cs
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.csproj.CoreCompileInputs.cache
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.dll
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\refint\MCLS.Domain.dll
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.xml
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\MCLS.Domain.pdb
+C:\Users\DELL\Downloads\MCLS-Portal\backend\src\MCLS.Domain\obj\Debug\net10.0\ref\MCLS.Domain.dll
